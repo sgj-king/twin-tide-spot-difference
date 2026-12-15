@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Tide Harbor — Spot the Difference</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    background: linear-gradient(160deg, #0b2a4a 0%, #0e3a5c 55%, #082238 100%);
+    color: #eef6ff; min-height: 100vh; padding: 14px 18px 18px;
+  }
+  header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 34px; letter-spacing: .5px; }
+  h1 .twin { color: #ffd166; }
+  .tagline { color: #b9d6ee; font-size: 15px; }
+  #hud {
+    display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch;
+    margin: 12px 0 10px;
+  }
+  .stat {
+    background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 12px; padding: 7px 16px; text-align: center; min-width: 104px;
+  }
+  .stat .label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.6px; color: #9fc3e2; }
+  .stat .value { font-size: 24px; font-weight: 700; line-height: 1.15; }
+  #remainingStat { background: #ffd166; color: #20303f; border-color: #ffd166; min-width: 150px; }
+  #remainingStat .label { color: #6b5510; }
+  #remainingStat .value { font-size: 27px; }
+  .spacer { flex: 1; }
+  button {
+    font: inherit; font-weight: 700; cursor: pointer; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,.3); background: #17618f; color: #fff;
+    padding: 10px 18px; font-size: 16px;
+  }
+  button:hover { background: #1e76ad; }
+  button:disabled { opacity: .45; cursor: default; }
+  #hintBtn { background: #7b4fa6; }
+  #hintBtn:hover { background: #8f5fbd; }
+  #pips { display: flex; gap: 7px; align-items: center; margin: 0 2px 6px; }
+  #pips .pip {
+    width: 17px; height: 17px; border-radius: 50%;
+    border: 2.5px solid #ffd166; background: transparent;
+  }
+  #pips .pip.on { background: #ffd166; }
+  #pips span { color: #9fc3e2; font-size: 13px; margin-left: 5px; letter-spacing: 1px; }
+  #message {
+    min-height: 26px; font-size: 17px; font-weight: 600; color: #ffe9a8;
+    margin: 2px 2px 8px;
+  }
+  #boards { display: flex; gap: 16px; }
+  .board { flex: 1; }
+  .board h2 {
+    font-size: 14px; text-transform: uppercase; letter-spacing: 2.5px;
+    color: #9fc3e2; margin-bottom: 5px; text-align: center;
+  }
+  .frame {
+    position: relative; border-radius: 14px; overflow: hidden;
+    border: 3px solid rgba(255,255,255,.35); box-shadow: 0 10px 28px rgba(0,0,0,.45);
+    cursor: crosshair; background: #87b5d6;
+  }
+  .frame svg { display: block; width: 100%; height: auto; }
+  .frame.shake { animation: shake .3s; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  footer { margin-top: 10px; color: #9fc3e2; font-size: 13.5px; text-align: center; }
+  kbd {
+    background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35);
+    border-bottom-width: 3px; border-radius: 5px; padding: 0 6px; font-family: inherit;
+  }
+  #overlay {
+    position: fixed; inset: 0; background: rgba(4, 22, 38, .55);
+    display: none; align-items: center; justify-content: center; z-index: 10;
+  }
+  #overlay.show { display: flex; }
+  .card {
+    background: linear-gradient(165deg, #fdf6e3, #ffe9bd); color: #24384a;
+    border-radius: 20px; padding: 30px 40px; max-width: 560px; text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55); border: 3px solid #ffd166;
+  }
+  .card h2 { font-size: 36px; margin-bottom: 10px; }
+  .card p { font-size: 17px; line-height: 1.5; margin-bottom: 12px; }
+  .card .big { font-size: 21px; font-weight: 700; }
+  .card button { background: #e07b39; border-color: #e07b39; font-size: 19px; padding: 12px 30px; }
+  .card button:hover { background: #ef8c4c; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="twin">Twin Tide</span> Harbor</h1>
+  <div class="tagline">Two harbors, seven sneaky differences. Spot them all before the tide turns!</div>
+</header>
+
+<div id="hud">
+  <div class="stat" id="remainingStat"><div class="label">Differences left</div><div class="value" id="remaining">7 remaining</div></div>
+  <div class="stat"><div class="label">Round</div><div class="value" id="roundLabel">1 / 3</div></div>
+  <div class="stat"><div class="label">Scene</div><div class="value" id="sceneLabel" style="font-size:19px;padding-top:4px">Dawn Harbor</div></div>
+  <div class="stat"><div class="label">Time</div><div class="value" id="timer">0:00</div></div>
+  <div class="stat"><div class="label">Score</div><div class="value" id="score">0</div></div>
+  <div class="stat"><div class="label">Misclicks</div><div class="value" id="misclicks">0</div></div>
+  <div class="spacer"></div>
+  <button id="hintBtn" type="button">Hint (3)</button>
+  <button id="restartBtn" type="button">Restart</button>
+  <button id="muteBtn" type="button">Sound: on</button>
+</div>
+
+<div id="pips" aria-label="Differences found so far"></div>
+<div id="message">Click a difference in either picture to ring it on both.</div>
+
+<div id="boards">
+  <section class="board"><h2>Original harbor</h2><div class="frame" id="frameA"></div></section>
+  <section class="board"><h2>Twin harbor</h2><div class="frame" id="frameB"></div></section>
+</div>
+
+<footer>
+  Click either picture &nbsp;·&nbsp; <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> move the spyglass, <kbd>Enter</kbd> mark
+  &nbsp;·&nbsp; <kbd>H</kbd> hint &nbsp;·&nbsp; <kbd>R</kbd> restart &nbsp;·&nbsp; <kbd>M</kbd> mute
+  &nbsp;·&nbsp; A misclick costs 25 points and adds 3 seconds.
+</footer>
+
+<div id="overlay"><div class="card">
+  <h2 id="cardTitle">Twin Tide Harbor</h2>
+  <p id="cardText"></p>
+  <button id="cardBtn" type="button">Start spotting</button>
+</div></div>
+
+<script>
+"use strict";
+/* Twin Tide Harbor: an original spot-the-difference game.
+   Two SVG harbor scenes are drawn from one scene description; the twin
+   flips exactly seven named details. Clicking near a flipped detail rings
+   it on both pictures. Three rounds repaint and rearrange the harbor. */
+
+const W = 480, H = 360;
+
+/* The seven differences. x/y/r is the click target shared by both panels;
+   drawScene() reads `twin` to flip the detail each entry names. */
+const DIFFERENCES = [
+  { id: "sun",       x: 96,  y: 55,  r: 42, name: "the sun has drifted" },
+  { id: "gull",      x: 302, y: 66,  r: 34, name: "an extra gull swooped in" },
+  { id: "lighthouse",x: 428, y: 92,  r: 38, name: "the lighthouse lamp went dark" },
+  { id: "flag",      x: 238, y: 146, r: 32, name: "the boat flag changed colour" },
+  { id: "stripe",    x: 232, y: 264, r: 40, name: "the hull stripe was repainted" },
+  { id: "buoy",      x: 96,  y: 304, r: 34, name: "the red buoy vanished" },
+  { id: "crates",    x: 352, y: 272, r: 40, name: "an extra crate appeared" },
+];
+
+const ROUNDS = [
+  { name: "Dawn Harbor", sky: ["#8ec9e8", "#dff2fb"], sea: ["#2e7fb8", "#175a8a"],
+    hill: "#5d9271", sun: "#ffd93b", roof: "#c4553b", wall: ["#fdf3d8", "#f6dfae", "#eaf3f8"],
+    sail: "#ffffff", hull: "#8a4b2a", pier: "#7a5a38", flag: ["#e63946", "#14b8a6"], stripe: ["#ff8c42", "#7b4fa6"] },
+  { name: "Dusk Market Pier", sky: ["#f2a65a", "#fde3c0"], sea: ["#3a6ea5", "#1d4470"],
+    hill: "#7a5c6e", sun: "#ff7847", roof: "#7b3f61", wall: ["#ffe8d6", "#f9cfae", "#e8d8f0"],
+    sail: "#fff4e0", hull: "#5c3a5e", pier: "#5e4630", flag: ["#f4d35e", "#3a86ff"], stripe: ["#06d6a0", "#ef476f"] },
+  { name: "Moonlit Regatta", sky: ["#1d3557", "#457b9d"], sea: ["#1d4e6b", "#0e2c42"],
+    hill: "#2c4a5e", sun: "#f1fa8c", roof: "#264653", wall: ["#d8e6ee", "#bcd2e0", "#e6eef5"],
+    sail: "#eef6ff", hull: "#3d405b", pier: "#4a3b2c", flag: ["#ff9f1c", "#2ec4b6"], stripe: ["#e0fbfc", "#ff5d8f"] },
+];
+
+const state = {
+  round: 0, found: new Set(), score: 0, misclicks: 0, hints: 3,
+  seconds: 0, playing: false, muted: false, finished: false,
+  cursor: { x: 240, y: 180 }, hintId: null, flash: null,
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s;
+
+/* ---------- sound: tiny WebAudio bleeps, no audio files ---------- */
+let audioCtx = null;
+function beep(freq, dur, type, delay) {
+  if (state.muted) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + (delay || 0);
+    const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+    osc.type = type || "sine"; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.14, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t); osc.stop(t + dur);
+  } catch (e) { /* sound is decoration; never break the game */ }
+}
+const soundFound = () => { beep(880, 0.14, "sine"); beep(1318, 0.2, "sine", 0.09); };
+const soundMiss  = () => beep(160, 0.22, "sawtooth");
+const soundWin   = () => [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.24, "triangle", i * 0.13));
+
+/* ---------- scene drawing ---------- */
+function gull(x, y, s, colour) {
+  return `<path d="M ${x - 16 * s} ${y} Q ${x - 6 * s} ${y - 11 * s} ${x} ${y} Q ${x + 6 * s} ${y - 11 * s} ${x + 16 * s} ${y}"
+    fill="none" stroke="${colour}" stroke-width="${3.2 * s}" stroke-linecap="round"/>`;
+}
+function cloud(x, y, s, fill, opacity) {
+  return `<g fill="${fill}" opacity="${opacity}">
+    <ellipse cx="${x}" cy="${y}" rx="${34 * s}" ry="${13 * s}"/>
+    <ellipse cx="${x - 22 * s}" cy="${y + 4 * s}" rx="${22 * s}" ry="${10 * s}"/>
+    <ellipse cx="${x + 24 * s}" cy="${y + 4 * s}" rx="${24 * s}" ry="${10 * s}"/></g>`;
+}
+function house(x, y, w, h, wall, roof) {
+  return `<g>
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${wall}"/>
+    <polygon points="${x - 4},${y} ${x + w / 2},${y - 20} ${x + w + 4},${y}" fill="${roof}"/>
+    <rect x="${x + w / 2 - 6}" y="${y + h - 20}" width="12" height="20" fill="#5a4230"/>
+    <rect x="${x + 7}" y="${y + 9}" width="11" height="11" fill="#ffe28a" stroke="#8a6d3b" stroke-width="1.5"/>
+    <rect x="${x + w - 18}" y="${y + 9}" width="11" height="11" fill="#ffe28a" stroke="#8a6d3b" stroke-width="1.5"/>
+  </g>`;
+}
+function crate(x, y, s) {
+  return `<g><rect x="${x}" y="${y}" width="${s}" height="${s}" fill="#c98d4b" stroke="#8a5a28" stroke-width="2.5"/>
+    <line x1="${x}" y1="${y}" x2="${x + s}" y2="${y + s}" stroke="#8a5a28" stroke-width="2.5"/>
+    <line x1="${x + s}" y1="${y}" x2="${x}" y2="${y + s}" stroke="#8a5a28" stroke-width="2.5"/></g>`;
+}
+function waveRow(y, colour, opacity, offset) {
+  let d = `M -10 ${y}`;
+  for (let x = -10; x < W + 20; x += 44) d += ` q 11 -7 22 0 q 11 7 22 0`;
+  return `<path d="${d}" fill="none" stroke="${colour}" stroke-width="3" opacity="${opacity}" transform="translate(${offset || 0},0)"/>`;
+}
+
+function drawScene(twin) {
+  const p = ROUNDS[state.round];
+  const sunX = twin ? 116 : 76, sunY = twin ? 46 : 64;
+  const flagColour = twin ? p.flag[1] : p.flag[0];
+  const stripeColour = twin ? p.stripe[1] : p.stripe[0];
+  const lampOn = !twin;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${twin ? "Twin" : "Original"} harbor picture">`;
+  s += `<defs>
+    <linearGradient id="sky${twin ? "B" : "A"}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${p.sky[0]}"/><stop offset="1" stop-color="${p.sky[1]}"/></linearGradient>
+    <linearGradient id="sea${twin ? "B" : "A"}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${p.sea[0]}"/><stop offset="1" stop-color="${p.sea[1]}"/></linearGradient>
+  </defs>`;
+  s += `<rect width="${W}" height="238" fill="url(#sky${twin ? "B" : "A"})"/>`;
+  s += `<rect y="238" width="${W}" height="${H - 238}" fill="url(#sea${twin ? "B" : "A"})"/>`;
+
+  /* sun / moon (difference: it drifts in the twin) */
+  s += `<circle cx="${sunX}" cy="${sunY}" r="34" fill="${p.sun}" opacity="0.35"/>`;
+  s += `<circle cx="${sunX}" cy="${sunY}" r="25" fill="${p.sun}" stroke="#e8a81c" stroke-width="3"/>`;
+  if (state.round === 2) s += `<circle cx="${sunX + 10}" cy="${sunY - 6}" r="20" fill="${p.sky[0]}"/>`;
+
+  s += cloud(205, 52, 1, "#ffffff", 0.9) + cloud(368, 36, 0.75, "#ffffff", 0.8) + cloud(150, 104, 0.65, "#ffffff", 0.65);
+  s += gull(178, 88, 1, "#33526b") + gull(222, 70, 0.8, "#33526b") + gull(352, 108, 0.9, "#33526b");
+  if (twin) s += gull(302, 66, 1.45, "#12283c"); /* difference: extra gull */
+
+  /* hills and harbour houses */
+  s += `<path d="M0 238 L0 196 Q 80 158 165 196 Q 250 232 330 200 Q 415 168 480 204 L480 238 Z" fill="${p.hill}"/>`;
+  s += house(18, 196, 52, 42, p.wall[0], p.roof);
+  s += house(84, 186, 58, 52, p.wall[1], p.roof);
+  s += house(300, 192, 54, 46, p.wall[2], p.roof);
+
+  /* lighthouse on its rock (difference: lamp and beam go dark) */
+  if (lampOn) s += `<polygon points="428,92 330,58 330,126" fill="#ffe28a" opacity="0.45"/>`;
+  s += `<path d="M398 238 L414 196 L452 196 L470 238 Z" fill="#6b7280"/>`;
+  s += `<g><polygon points="418,200 424,108 440,108 446,200" fill="#f8fafc"/>
+    <polygon points="420,176 444,176 445,192 419,192" fill="#e63946"/>
+    <polygon points="422,140 442,140 443,156 421,156" fill="#e63946"/>
+    <rect x="420" y="100" width="24" height="10" fill="#334155"/>
+    <circle cx="432" cy="92" r="11" fill="${lampOn ? "#ffe28a" : "#94a3b8"}" stroke="#334155" stroke-width="3"/>
+    <polygon points="418,84 432,68 446,84" fill="#334155"/></g>`;
+
+  /* pier, posts and crates (difference: one crate too many) */
+  s += `<rect x="316" y="292" width="164" height="12" fill="${p.pier}"/>`;
+  for (const px of [330, 386, 442]) s += `<rect x="${px}" y="304" width="10" height="38" fill="${p.pier}"/>`;
+  s += crate(322, 260, 32) + crate(358, 260, 32);
+  if (twin) s += crate(340, 228, 32); /* extra crate stacked on top */
+  s += `<circle cx="452" cy="278" r="13" fill="none" stroke="#e63946" stroke-width="7"/>
+        <circle cx="452" cy="278" r="13" fill="none" stroke="#ffffff" stroke-width="7" stroke-dasharray="10 11"/>`;
+
+  /* the fishing boat (differences: flag colour, hull stripe) */
+  s += `<g>
+    <line x1="232" y1="268" x2="232" y2="138" stroke="#5a4230" stroke-width="6"/>
+    <polygon points="238,146 238,238 306,238" fill="${p.sail}" stroke="#b6c6d4" stroke-width="2"/>
+    <polygon points="226,158 226,238 172,238" fill="${p.sail}" opacity="0.88" stroke="#b6c6d4" stroke-width="2"/>
+    <polygon points="232,132 276,144 232,158" fill="${flagColour}" stroke="#24384a" stroke-width="2"/>
+    <path d="M158 250 L316 250 L292 288 L184 288 Z" fill="${p.hull}"/>
+    <path d="M166 258 L308 258 L300 272 L176 272 Z" fill="${stripeColour}"/>
+    <circle cx="214" cy="280" r="6" fill="#ffe28a"/><circle cx="244" cy="280" r="6" fill="#ffe28a"/>
+    <circle cx="274" cy="280" r="6" fill="#ffe28a"/>
+  </g>`;
+
+  /* small rowboat, buoy (difference: it vanishes), waves */
+  s += `<g><path d="M28 262 L104 262 L90 282 L42 282 Z" fill="#2a9d8f"/>
+    <line x1="66" y1="262" x2="66" y2="232" stroke="#5a4230" stroke-width="4"/>
+    <polygon points="66,234 92,252 66,252" fill="#f4f1de"/></g>`;
+  if (!twin) s += `<g><polygon points="96,278 114,312 78,312" fill="#e63946"/>
+    <rect x="84" y="296" width="24" height="8" fill="#ffffff"/>
+    <circle cx="96" cy="274" r="6" fill="#ffd166" stroke="#b45309" stroke-width="2"/></g>`;
+  s += waveRow(322, "#ffffff", 0.5, 0) + waveRow(342, "#ffffff", 0.35, 18) + waveRow(300, "#ffffff", 0.28, 9);
+  s += `<ellipse cx="238" cy="298" rx="86" ry="7" fill="#ffffff" opacity="0.18"/>`;
+
+  /* markers for found differences, hint pulse, misclick flash, spyglass */
+  for (const d of DIFFERENCES) {
+    if (state.found.has(d.id)) {
+      s += `<circle cx="${d.x}" cy="${d.y}" r="${Math.min(d.r, 34)}" fill="rgba(255,209,102,.18)"
+        stroke="#ffcf3f" stroke-width="5"/>
+        <circle cx="${d.x}" cy="${d.y}" r="${Math.min(d.r, 34)}" fill="none" stroke="#b45309" stroke-width="1.6" stroke-dasharray="4 5"/>`;
+    }
+  }
+  if (state.hintId) {
+    const d = DIFFERENCES.find((x) => x.id === state.hintId);
+    if (d) s += `<circle cx="${d.x}" cy="${d.y}" r="40" fill="none" stroke="#c084fc" stroke-width="6" stroke-dasharray="9 8"/>`;
+  }
+  if (state.flash) {
+    const f = state.flash;
+    s += `<g stroke="#ff4d6d" stroke-width="6" stroke-linecap="round">
+      <line x1="${f.x - 13}" y1="${f.y - 13}" x2="${f.x + 13}" y2="${f.y + 13}"/>
+      <line x1="${f.x + 13}" y1="${f.y - 13}" x2="${f.x - 13}" y2="${f.y + 13}"/></g>`;
+  }
+  if (state.playing) {
+    const c = state.cursor;
+    s += `<g stroke="#ffffff" stroke-width="2.4" opacity="0.9">
+      <circle cx="${c.x}" cy="${c.y}" r="17" fill="none"/>
+      <line x1="${c.x - 24}" y1="${c.y}" x2="${c.x - 8}" y2="${c.y}"/>
+      <line x1="${c.x + 8}" y1="${c.y}" x2="${c.x + 24}" y2="${c.y}"/>
+      <line x1="${c.x}" y1="${c.y - 24}" x2="${c.x}" y2="${c.y - 8}"/>
+      <line x1="${c.x}" y1="${c.y + 8}" x2="${c.x}" y2="${c.y + 24}"/></g>`;
+  }
+  return s + "</svg>";
+}
+
+/* ---------- game flow ---------- */
+function render() {
+  $("frameA").innerHTML = drawScene(false);
+  $("frameB").innerHTML = drawScene(true);
+  const left = DIFFERENCES.length - state.found.size;
+  $("remaining").textContent = left + " remaining";
+  $("pips").innerHTML = DIFFERENCES.map((d) =>
+    `<div class="pip${state.found.has(d.id) ? " on" : ""}"></div>`).join("") +
+    `<span>${state.found.size} of 7 found</span>`;
+  $("roundLabel").textContent = (state.round + 1) + " / 3";
+  $("sceneLabel").textContent = ROUNDS[state.round].name;
+  $("score").textContent = state.score;
+  $("misclicks").textContent = state.misclicks;
+  $("hintBtn").textContent = "Hint (" + state.hints + ")";
+  $("hintBtn").disabled = !state.playing || state.hints <= 0;
+  const m = Math.floor(state.seconds / 60), sec = state.seconds % 60;
+  $("timer").textContent = m + ":" + String(sec).padStart(2, "0");
+}
+function say(text) { $("message").textContent = text; }
+
+function startRound(round, keepScore) {
+  state.round = round;
+  state.found = new Set();
+  state.hints = 3;
+  state.hintId = null;
+  state.flash = null;
+  state.cursor = { x: 240, y: 180 };
+  if (!keepScore) { state.score = 0; state.misclicks = 0; state.seconds = 0; }
+  state.playing = true;
+  state.finished = false;
+  $("overlay").classList.remove("show");
+  say("Round " + (round + 1) + ": " + ROUNDS[round].name + " — seven differences are hiding. Click one!");
+  render();
+}
+
+function showCard(title, html, buttonText, onClick) {
+  $("cardTitle").textContent = title;
+  $("cardText").innerHTML = html;
+  const btn = $("cardBtn");
+  btn.textContent = buttonText;
+  btn.onclick = onClick;
+  $("overlay").classList.add("show");
+}
+
+function roundComplete() {
+  state.playing = false;
+  const timeBonus = Math.max(0, 600 - state.seconds * 2);
+  state.score += timeBonus;
+  soundWin();
+  render();
+  if (state.round < 2) {
+    showCard("Harbor cleared! ⚓",
+      `You found all <b>7 differences</b> in ${ROUNDS[state.round].name}.<br>` +
+      `<span class="big">Score ${state.score}</span> (time bonus +${timeBonus})<br>` +
+      `Next: ${ROUNDS[state.round + 1].name}, same seven tricks in new colours.`,
+      "Next round", () => startRound(state.round + 1, true));
+  } else {
+    state.finished = true;
+    showCard("Master of the Twin Tide! 🏆",
+      `All three harbors cleared — <b>21 differences</b> spotted.<br>` +
+      `<span class="big">Final score ${state.score}</span> in ${$("timer").textContent} ` +
+      `with ${state.misclicks} misclick${state.misclicks === 1 ? "" : "s"}.`,
+      "Play again", () => startRound(0, false));
+  }
+}
+
+function guess(x, y, frameEl) {
+  if (!state.playing) return;
+  const hit = DIFFERENCES.find((d) => !state.found.has(d.id) &&
+    Math.hypot(d.x - x, d.y - y) <= d.r);
+  if (hit) {
+    state.found.add(hit.id);
+    state.score += 150;
+    state.hintId = null;
+    soundFound();
+    const left = DIFFERENCES.length - state.found.size;
+    say(left === 0 ? "That was the last one!" :
+      `Found it — ${hit.name}! +150 points, ${left} remaining.`);
+    render();
+    if (left === 0) setTimeout(roundComplete, 650);
+  } else {
+    state.misclicks += 1;
+    state.score = Math.max(0, state.score - 25);
+    state.seconds += 3;
+    state.flash = { x, y };
+    soundMiss();
+    say("No difference there — misclick! −25 points, +3 seconds.");
+    if (frameEl) { frameEl.classList.remove("shake"); void frameEl.offsetWidth; frameEl.classList.add("shake"); }
+    render();
+    setTimeout(() => { state.flash = null; render(); }, 700);
+  }
+}
+
+function useHint() {
+  if (!state.playing || state.hints <= 0) return;
+  const left = DIFFERENCES.filter((d) => !state.found.has(d.id));
+  if (!left.length) return;
+  state.hints -= 1;
+  state.score = Math.max(0, state.score - 50);
+  state.hintId = left[Math.floor(Math.random() * left.length)].id;
+  beep(1174, 0.16, "triangle");
+  say("The harbourmaster circles one hiding spot for you… (−50 points)");
+  render();
+  setTimeout(() => { state.hintId = null; render(); }, 1600);
+}
+
+/* ---------- input ---------- */
+function panelClick(frameEl) {
+  return (ev) => {
+    const rect = frameEl.getBoundingClientRect();
+    const x = (ev.clientX - rect.left) / rect.width * W;
+    const y = (ev.clientY - rect.top) / rect.height * H;
+    state.cursor = { x, y };
+    guess(x, y, frameEl);
+  };
+}
+$("frameA").addEventListener("click", panelClick($("frameA")));
+$("frameB").addEventListener("click", panelClick($("frameB")));
+$("hintBtn").addEventListener("click", useHint);
+$("restartBtn").addEventListener("click", () => startRound(state.round, state.round > 0));
+$("muteBtn").addEventListener("click", toggleMute);
+function toggleMute() {
+  state.muted = !state.muted;
+  $("muteBtn").textContent = state.muted ? "Sound: off" : "Sound: on";
+}
+document.addEventListener("keydown", (ev) => {
+  const step = ev.shiftKey ? 28 : 13;
+  if (ev.key === "ArrowLeft")  { state.cursor.x = Math.max(10, state.cursor.x - step); render(); ev.preventDefault(); }
+  else if (ev.key === "ArrowRight") { state.cursor.x = Math.min(W - 10, state.cursor.x + step); render(); ev.preventDefault(); }
+  else if (ev.key === "ArrowUp")    { state.cursor.y = Math.max(10, state.cursor.y - step); render(); ev.preventDefault(); }
+  else if (ev.key === "ArrowDown")  { state.cursor.y = Math.min(H - 10, state.cursor.y + step); render(); ev.preventDefault(); }
+  else if (ev.key === "Enter" || ev.key === " ") { guess(state.cursor.x, state.cursor.y, null); ev.preventDefault(); }
+  else if (ev.key === "h" || ev.key === "H") useHint();
+  else if (ev.key === "r" || ev.key === "R") startRound(state.round, state.round > 0);
+  else if (ev.key === "m" || ev.key === "M") toggleMute();
+});
+setInterval(() => { if (state.playing) { state.seconds += 1; render(); } }, 1000);
+
+/* ---------- boot, including screenshot poses ---------- */
+const shot = new URLSearchParams(location.search).get("shot");
+if (shot === "play") {
+  startRound(0, false);
+  ["sun", "flag", "buoy"].forEach((id) => state.found.add(id));
+  state.score = 450; state.seconds = 42; state.misclicks = 1;
+  state.cursor = { x: 168, y: 326 };
+  say("Found it — the red buoy vanished! +150 points, 4 remaining.");
+  render();
+} else if (shot === "end") {
+  startRound(0, false);
+  DIFFERENCES.forEach((d) => state.found.add(d.id));
+  state.score = 1420; state.seconds = 96; state.misclicks = 2;
+  state.playing = false;
+  say("That was the last one!");
+  render();
+  showCard("Harbor cleared! ⚓",
+    `You found all <b>7 differences</b> in Dawn Harbor.<br>` +
+    `<span class="big">Score 1420</span> (time bonus +370)<br>` +
+    `Next: Dusk Market Pier, same seven tricks in new colours.`,
+    "Next round", () => startRound(1, true));
+} else {
+  startRound(0, false);
+  state.playing = false;
+  render();
+  showCard("Twin Tide Harbor",
+    `Two harbors that look alike — but the twin hides <b>7 differences</b>: ` +
+    `a drifting sun, a vanished buoy, a dark lighthouse and more.<br>` +
+    `Click either picture to ring a difference on both. Three rounds, ` +
+    `three hints per round, and misclicks cost points and time.`,
+    "Start spotting", () => startRound(0, false));
+}
+</script>
+</body>
+</html>
